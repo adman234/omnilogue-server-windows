@@ -100,7 +100,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 
     let (config, first_run) = config::load_or_create(&config_dir)?;
 
-    tray::build(app)?;
+    tray::build(app, &config)?;
 
     let handle = app.clone();
     let supervisor = Supervisor::new(

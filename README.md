@@ -40,6 +40,7 @@ password.
 | Start with Windows | Starts the tray app when you sign in |
 | Check for updates (current vX) | Looks for a newer release now |
 | Update now to vY | Installs the update the last check found |
+| Notify me when an update is available | Off by default. When on, a daily check that finds a new version shows a pop-up; when off, only the **Update now** entry changes |
 | Edit settings… | Opens `server.json` in Notepad; then choose Restart server |
 | Open logs folder | Server and tray log (`server.log`) |
 | Allow through Windows Firewall… | Adds an inbound rule (asks for admin rights) |
@@ -57,6 +58,7 @@ password.
   "publicUrl": "",
   "extraArgs": [],
   "checkForUpdates": true,
+  "notifyUpdates": false,
   "firewallRemoteAddress": "LocalSubnet"
 }
 ```
@@ -65,6 +67,8 @@ password.
 - `token`: the access token. Delete the value and restart the server to get a new one.
 - `publicUrl`: the address other devices use, if you put the server behind a reverse proxy (e.g. `https://history.example.com`). **Copy access link** uses it.
 - `extraArgs`: extra server flags, e.g. `["--read-only"]` or `["--base-path", "/history"]`.
+- `checkForUpdates`: look for a new version at startup and once a day.
+- `notifyUpdates`: show a pop-up when that check finds one. The tray menu's **Notify me when an update is available** sets it.
 - `firewallRemoteAddress`: who the firewall rule admits: `LocalSubnet`, or addresses and ranges such as `192.168.1.10, 192.168.1.0/24`.
 
 The token is passed to the server in the `CCHV_TOKEN` environment variable, so it

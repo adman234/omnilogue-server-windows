@@ -33,6 +33,9 @@ pub struct ServerConfig {
     pub extra_args: Vec<String>,
     /// Check GitHub for a new version at startup and once a day.
     pub check_for_updates: bool,
+    /// Show a pop-up when a background check finds a new version. Off by
+    /// default: the "Update now" tray entry still names the new version.
+    pub notify_updates: bool,
     /// Who the "Allow through Windows Firewall" rule admits: `LocalSubnet`,
     /// or addresses such as `192.168.1.10` or `192.168.1.0/24`, comma-separated.
     pub firewall_remote_address: String,
@@ -47,6 +50,7 @@ impl Default for ServerConfig {
             public_url: String::new(),
             extra_args: Vec::new(),
             check_for_updates: true,
+            notify_updates: false,
             firewall_remote_address: "LocalSubnet".into(),
         }
     }
@@ -185,6 +189,7 @@ mod tests {
         assert_eq!(config.port, 4000);
         assert_eq!(config.host, "0.0.0.0");
         assert!(config.check_for_updates);
+        assert!(!config.notify_updates);
     }
 
     #[test]

@@ -15,6 +15,7 @@ const RESTART: &str = "restart";
 const AUTOSTART: &str = "autostart";
 const CHECK_UPDATES: &str = "check-updates";
 const UPDATE_NOW: &str = "update-now";
+const NOTIFY_UPDATES: &str = "notify-updates";
 const SETTINGS: &str = "settings";
 const LOGS: &str = "logs";
 const FIREWALL: &str = "firewall";
@@ -26,13 +27,16 @@ pub(crate) struct TrayItems {
     toggle: MenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
     update_now: MenuItem<Wry>,
+    notify_updates: CheckMenuItem<Wry>,
 }
 
 pub(crate) fn version(app: &AppHandle) -> String {
     app.package_info().version.to_string()
 }
 
-pub(crate) fn build(app: &AppHandle) -> tauri::Result<()> {
+// A flat list of menu entries; splitting it would not make it clearer.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn build(app: &AppHandle, settings: &config::ServerConfig) -> tauri::Result<()> {
     let version = version(app);
     let header = MenuItem::new(
         app,
@@ -74,7 +78,15 @@ pub(crate) fn build(app: &AppHandle) -> tauri::Result<()> {
         false,
         None::<&str>,
     )?;
-    let settings = MenuItem::with_id(
+    let notify_updates = CheckMenuItem::with_id(
+        app,
+        NOTIFY_UPDATES,
+        "Notify me when an update is available",
+        true,
+        settings.notify_updates,
+        None::<&str>,
+    )?;
+    let edit_settings = MenuItem::with_id(
         app,
         SETTINGS,
         "Edit settings… (then Restart server)",
@@ -106,8 +118,9 @@ pub(crate) fn build(app: &AppHandle) -> tauri::Result<()> {
             &PredefinedMenuItem::separator(app)?,
             &check,
             &update_now,
+            &notify_updates,
             &PredefinedMenuItem::separator(app)?,
-            &settings,
+            &edit_settings,
             &logs,
             &firewall,
             &PredefinedMenuItem::separator(app)?,
@@ -130,6 +143,7 @@ pub(crate) fn build(app: &AppHandle) -> tauri::Result<()> {
         toggle,
         autostart,
         update_now,
+        notify_updates,
     });
     Ok(())
 }
@@ -207,6 +221,7 @@ fn handle_menu(app: &AppHandle, id: &str) {
             refresh_autostart(app);
         }
         CHECK_UPDATES => in_background(app, |app| updates::check(&app, true)),
+        NOTIFY_UPDATES => toggle_notify_updates(app),
         UPDATE_NOW => in_background(app, |app| updates::install_pending(&app)),
         SETTINGS => edit_settings(app),
         LOGS => open_logs(app),
@@ -220,6 +235,26 @@ fn handle_menu(app: &AppHandle, id: &str) {
 fn in_background(app: &AppHandle, work: impl FnOnce(AppHandle) + Send + 'static) {
     let app = app.clone();
     std::thread::spawn(move || work(app));
+}
+
+/// Flips `notifyUpdates` in server.json. The menu shows the saved value, so
+/// the check mark stays as it was if the file cannot be written.
+fn toggle_notify_updates(app: &AppHandle) {
+    let dir = &state(app).config_dir;
+    let saved = config::load_or_create(dir).and_then(|(mut c, _)| {
+        c.notify_updates = !c.notify_updates;
+        config::save(dir, &c).map(|()| c.notify_updates)
+    });
+    let checked = match saved {
+        Ok(on) => on,
+        Err(e) => {
+            show_error(app, &format!("Cannot save the setting: {e}"));
+            config::load_or_create(dir).is_ok_and(|(c, _)| c.notify_updates)
+        }
+    };
+    if let Some(items) = app.try_state::<TrayItems>() {
+        let _ = items.notify_updates.set_checked(checked);
+    }
 }
 
 fn copy_link(app: &AppHandle) {

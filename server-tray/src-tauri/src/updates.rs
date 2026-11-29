@@ -11,7 +11,8 @@ const FIRST_CHECK_DELAY: Duration = Duration::from_secs(30);
 const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Checks shortly after startup and then daily, if enabled in the settings.
-/// Each new version is announced with a dialog once per run.
+/// A new version always shows in the tray menu; it is announced with a dialog
+/// once per run only when "Notify me when an update is available" is on.
 pub(crate) fn start_background_checks(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
@@ -42,7 +43,7 @@ pub(crate) fn check(app: &AppHandle, interactive: bool) {
                 .replace(update)
                 .is_some_and(|old| old.version == new_version);
             tray::show_update(app, Some(&new_version));
-            if interactive || !already_announced {
+            if interactive || (!already_announced && notify_enabled(app)) {
                 let install = app
                     .dialog()
                     .message(format!(
@@ -118,6 +119,10 @@ pub(crate) fn install_pending(app: &AppHandle) {
         );
         app.restart();
     }
+}
+
+fn notify_enabled(app: &AppHandle) -> bool {
+    config::load_or_create(&state(app).config_dir).is_ok_and(|(c, _)| c.notify_updates)
 }
 
 fn message(app: &AppHandle, kind: MessageDialogKind, text: &str) {
