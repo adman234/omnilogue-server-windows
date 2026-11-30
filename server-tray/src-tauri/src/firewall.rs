@@ -157,7 +157,7 @@ mod tests {
     #[test]
     fn accepts_subnets_and_addresses() {
         assert!(is_valid_remote_address("LocalSubnet"));
-        assert!(is_valid_remote_address("192.168.50.184"));
+        assert!(is_valid_remote_address("192.168.1.10"));
         assert!(is_valid_remote_address("192.168.1.0/24, 10.0.0.5"));
         assert!(is_valid_remote_address("fe80::1"));
     }
