@@ -5,7 +5,7 @@ use crate::{config, state, tray};
 use std::time::Duration;
 use tauri::AppHandle;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
-use tauri_plugin_updater::UpdaterExt;
+use tauri_plugin_updater::{Update, UpdaterExt};
 
 const FIRST_CHECK_DELAY: Duration = Duration::from_secs(30);
 const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
@@ -32,17 +32,15 @@ pub(crate) fn start_background_checks(app: &AppHandle) {
 /// "no update" and errors are reported too. Blocks; call off the main thread.
 pub(crate) fn check(app: &AppHandle, interactive: bool) {
     let current = tray::version(app);
-    let result = tauri::async_runtime::block_on(async { app.updater()?.check().await });
-    match result {
+    match find_update(app) {
         Ok(Some(update)) => {
-            let new_version = update.version.clone();
+            let new_version = update.version;
             let already_announced = state(app)
-                .pending_update
+                .found_version
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .replace(update)
-                .is_some_and(|old| old.version == new_version);
-            tray::show_update(app, Some(&new_version));
+                .replace(new_version.clone())
+                .is_some_and(|old| old == new_version);
             if interactive || (!already_announced && notify_enabled(app)) {
                 let install = app
                     .dialog()
@@ -58,45 +56,44 @@ pub(crate) fn check(app: &AppHandle, interactive: bool) {
                     ))
                     .blocking_show();
                 if install {
-                    install_pending(app);
+                    install_latest(app);
                 }
             }
         }
         Ok(None) => {
-            tray::show_update(app, None);
             if interactive {
-                message(
-                    app,
-                    MessageDialogKind::Info,
-                    &format!("You have the latest version ({current})."),
-                );
+                report_up_to_date(app);
             }
         }
         Err(e) => {
             log::warn!("update check failed: {e}");
             if interactive {
-                message(
-                    app,
-                    MessageDialogKind::Error,
-                    &format!("Could not check for updates:\n{e}"),
-                );
+                report_check_failed(app, &e);
             }
         }
     }
 }
 
-/// Downloads and installs the update found by the last check. The server is
+/// Fetches the update manifest and shows the result in the tray menu.
+fn find_update(app: &AppHandle) -> tauri_plugin_updater::Result<Option<Update>> {
+    let update = tauri::async_runtime::block_on(async { app.updater()?.check().await })?;
+    tray::show_update(app, update.as_ref().map(|u| u.version.as_str()));
+    Ok(update)
+}
+
+/// Downloads and installs the latest version. It checks again first: the
+/// download link and signature from an earlier check may be out of date, which
+/// would install an older version or fail the signature check. The server is
 /// stopped only after the download succeeds, because the installer has to
 /// replace its exe. The installer restarts the app when it finishes.
-pub(crate) fn install_pending(app: &AppHandle) {
-    let update = state(app)
-        .pending_update
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .clone();
-    let Some(update) = update else {
-        check(app, true);
-        return;
+pub(crate) fn install_latest(app: &AppHandle) {
+    let update = match find_update(app) {
+        Ok(Some(update)) => update,
+        Ok(None) => return report_up_to_date(app),
+        Err(e) => {
+            log::warn!("update check failed: {e}");
+            return report_check_failed(app, &e);
+        }
     };
     let bytes = match tauri::async_runtime::block_on(update.download(|_, _| {}, || {})) {
         Ok(bytes) => bytes,
@@ -119,6 +116,23 @@ pub(crate) fn install_pending(app: &AppHandle) {
         );
         app.restart();
     }
+}
+
+fn report_up_to_date(app: &AppHandle) {
+    let current = tray::version(app);
+    message(
+        app,
+        MessageDialogKind::Info,
+        &format!("You have the latest version ({current})."),
+    );
+}
+
+fn report_check_failed(app: &AppHandle, error: &tauri_plugin_updater::Error) {
+    message(
+        app,
+        MessageDialogKind::Error,
+        &format!("Could not check for updates:\n{error}"),
+    );
 }
 
 fn notify_enabled(app: &AppHandle) -> bool {

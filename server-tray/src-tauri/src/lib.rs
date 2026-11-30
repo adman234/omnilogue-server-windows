@@ -23,7 +23,8 @@ pub(crate) struct AppState {
     pub config_dir: PathBuf,
     pub log_dir: PathBuf,
     pub server_exe: PathBuf,
-    pub pending_update: Mutex<Option<tauri_plugin_updater::Update>>,
+    /// The newest version a check has found, so it is announced only once.
+    pub found_version: Mutex<Option<String>>,
 }
 
 pub(crate) fn state(app: &AppHandle) -> tauri::State<'_, AppState> {
@@ -116,7 +117,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         config_dir,
         log_dir,
         server_exe,
-        pending_update: Mutex::new(None),
+        found_version: Mutex::new(None),
     });
     state(app).supervisor.start();
 

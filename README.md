@@ -39,7 +39,7 @@ password.
 | Restart server | Restarts it and re-reads the settings |
 | Start with Windows | Starts the tray app when you sign in |
 | Check for updates (current vX) | Looks for a newer release now |
-| Update now to vY | Installs the update the last check found |
+| Update now to vY | Checks again, then installs the latest version |
 | Notify me when an update is available | Off by default. When on, a daily check that finds a new version shows a pop-up; when off, only the **Update now** entry changes |
 | Edit settings… | Opens `server.json` in Notepad; then choose Restart server |
 | Open logs folder | Server and tray log (`server.log`) |

@@ -222,7 +222,7 @@ fn handle_menu(app: &AppHandle, id: &str) {
         }
         CHECK_UPDATES => in_background(app, |app| updates::check(&app, true)),
         NOTIFY_UPDATES => toggle_notify_updates(app),
-        UPDATE_NOW => in_background(app, |app| updates::install_pending(&app)),
+        UPDATE_NOW => in_background(app, |app| updates::install_latest(&app)),
         SETTINGS => edit_settings(app),
         LOGS => open_logs(app),
         FIREWALL => in_background(app, |app| firewall::offer(&app, true)),
